@@ -1,0 +1,94 @@
+---
+/**
+ * AdUnit — Google AdSense responsive ad unit.
+ *
+ * Usage:
+ *   <AdUnit slot={import.meta.env.PUBLIC_ADSENSE_SLOT_TOP} label="Topo" />
+ *
+ * In development (or when publisher/slot IDs are not set), renders a
+ * placeholder so you can see exactly where the ads will appear.
+ */
+
+interface Props {
+  /** AdSense ad slot ID (e.g. "1234567890") */
+  slot: string | undefined;
+  /** Optional label shown only in dev placeholder */
+  label?: string;
+  /** Ad format — defaults to responsive auto */
+  format?: 'auto' | 'fluid' | 'rectangle' | 'vertical' | 'horizontal';
+}
+
+const { slot, label = 'Ad', format = 'auto' } = Astro.props;
+
+const publisherId = import.meta.env.PUBLIC_ADSENSE_PUBLISHER_ID as string | undefined;
+const isDev = import.meta.env.DEV;
+const isConfigured = !!publisherId && !!slot;
+
+// Show placeholder in dev OR when not configured yet
+const showPlaceholder = isDev || !isConfigured;
+---
+
+{showPlaceholder ? (
+  <div class="ad-placeholder" aria-hidden="true">
+    <span class="ad-placeholder-label">
+      {isDev ? `📢 Ad slot: ${label}` : `📢 ${label}`}
+    </span>
+    {!isConfigured && !isDev && (
+      <span class="ad-placeholder-hint">Configure PUBLIC_ADSENSE_PUBLISHER_ID no .env</span>
+    )}
+  </div>
+) : (
+  <div class="ad-wrapper">
+    <ins
+      class="adsbygoogle"
+      style="display:block"
+      data-ad-client={publisherId}
+      data-ad-slot={slot}
+      data-ad-format={format}
+      data-full-width-responsive="true"
+    ></ins>
+    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+  </div>
+)}
+
+<style>
+  .ad-wrapper {
+    width: 100%;
+    max-width: 640px;
+    min-height: 90px;
+    margin: 1rem 0;
+  }
+
+  .ad-placeholder {
+    width: 100%;
+    max-width: 640px;
+    min-height: 90px;
+    margin: 1rem 0;
+    background: repeating-linear-gradient(
+      45deg,
+      #1a1d27,
+      #1a1d27 10px,
+      #1e2130 10px,
+      #1e2130 20px
+    );
+    border: 1px dashed #2a2d3e;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 1rem;
+  }
+
+  .ad-placeholder-label {
+    font-size: 0.78rem;
+    color: #64748b;
+    font-family: monospace;
+  }
+
+  .ad-placeholder-hint {
+    font-size: 0.7rem;
+    color: #4ade8044;
+  }
+</style>

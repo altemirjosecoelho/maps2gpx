@@ -1,0 +1,25 @@
+---
+export const prerender = false;
+import BaseHead from '../../components/BaseHead.astro';
+import ConverterApp from '../../components/ConverterApp.astro';
+import { useTranslations } from '../../i18n/translations';
+
+const lang = 'en';
+const t = useTranslations(lang);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead
+      lang={lang}
+      title={t('meta.title')}
+      description={t('meta.description')}
+      keywords={t('meta.keywords')}
+      canonicalPath="/en/"
+    />
+  </head>
+  <body>
+    <ConverterApp lang={lang} />
+  </body>
+</html>

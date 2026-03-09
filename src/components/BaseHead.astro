@@ -1,0 +1,92 @@
+---
+import { languages, localeUrls, SITE_URL } from '../i18n/translations';
+import type { Lang } from '../i18n/translations';
+
+interface Props {
+  title: string;
+  description: string;
+  keywords: string;
+  lang: Lang;
+  canonicalPath: string; // e.g. "/" or "/en/"
+}
+
+const { title, description, keywords, lang, canonicalPath } = Astro.props;
+
+const canonicalUrl = `${SITE_URL}${canonicalPath}`;
+
+const ogLocaleMap: Record<Lang, string> = {
+  pt: 'pt_BR',
+  en: 'en_US',
+  es: 'es_ES',
+};
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'maps2gpx',
+  url: SITE_URL,
+  description,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: 'Web',
+  inLanguage: lang,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  featureList: [
+    'Convert Google Maps routes to GPX',
+    'No API key required',
+    'Multi-stop routes support',
+    'Short link support (maps.app.goo.gl)',
+    'Driving, walking and cycling modes',
+    'Compatible with Garmin, Strava, Komoot, OsmAnd',
+  ],
+};
+---
+
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<!-- Primary -->
+<title>{title}</title>
+<meta name="description" content={description} />
+<meta name="keywords" content={keywords} />
+<meta name="author" content="maps2gpx" />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href={canonicalUrl} />
+
+<!-- hreflang — tells Google about all language versions -->
+{Object.entries(localeUrls).map(([l, url]) => (
+  <link rel="alternate" hreflang={l} href={url} />
+))}
+<link rel="alternate" hreflang="x-default" href={localeUrls.pt} />
+
+<!-- Open Graph -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="maps2gpx" />
+<meta property="og:url" content={canonicalUrl} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:locale" content={ogLocaleMap[lang]} />
+{Object.entries(ogLocaleMap)
+  .filter(([l]) => l !== lang)
+  .map(([, locale]) => (
+    <meta property="og:locale:alternate" content={locale} />
+  ))}
+
+<!-- Twitter / X -->
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+
+<!-- Leaflet CSS (map preview) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous" />
+
+<!-- JSON-LD structured data -->
+<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+
+<!-- Google AdSense — carregado apenas quando o Publisher ID estiver configurado -->
+{import.meta.env.PUBLIC_ADSENSE_PUBLISHER_ID && (
+  <script
+    async
+    src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${import.meta.env.PUBLIC_ADSENSE_PUBLISHER_ID}`}
+    crossorigin="anonymous"
+  ></script>
+)}

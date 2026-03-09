@@ -1,0 +1,744 @@
+---
+import { useTranslations, languages, localePath } from '../i18n/translations';
+import type { Lang } from '../i18n/translations';
+import AdUnit from './AdUnit.astro';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+
+// Strings needed by the client-side script
+const clientT = {
+  convert: t('form.btn.convert'),
+  converting: t('form.btn.converting'),
+  errorEmpty: t('error.empty'),
+  errorNetwork: t('error.network'),
+  downloadGpx: t('result.download.gpx'),
+  downloadKml: t('result.download.kml'),
+  mapTitle: t('result.map.title'),
+  elevGain: t('result.elevation.gain'),
+  elevMax: t('result.elevation.max'),
+  elevMin: t('result.elevation.min'),
+};
+---
+
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --border: #2a2d3e;
+    --accent: #4ade80;
+    --accent-dim: #22c55e33;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --error: #f87171;
+    --error-bg: #7f1d1d33;
+    --radius: 12px;
+    --font: 'Inter', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem 4rem;
+  }
+
+  /* ── Header ──────────────────────────────────── */
+  header {
+    text-align: center;
+    margin-bottom: 2rem;
+    margin-top: 2rem;
+    width: 100%;
+    max-width: 640px;
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.6rem;
+  }
+
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--accent);
+  }
+
+  .logo svg { width: 32px; height: 32px; }
+
+  header p {
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  /* ── Language switcher ───────────────────────── */
+  .lang-switcher {
+    display: flex;
+    gap: 0.3rem;
+  }
+
+  .lang-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.3rem 0.55rem;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+
+  .lang-btn:hover { border-color: var(--accent); color: var(--text); }
+  .lang-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  /* ── Stats bar ───────────────────────────────── */
+  .stats-bar {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+    width: 100%;
+    max-width: 640px;
+  }
+
+  .stat-card {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .stat-card .stat-icon { font-size: 1rem; line-height: 1; }
+
+  .stat-card .stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    transition: color 0.3s;
+  }
+
+  .stat-card .stat-value.updated { color: var(--accent); }
+  .stat-card .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-card.stat-errors .stat-value { color: var(--error); }
+  .stat-card.stat-errors { border-color: var(--error-bg); }
+
+  /* ── Card / Form ─────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2rem;
+    width: 100%;
+    max-width: 640px;
+  }
+
+  label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .input-row { display: flex; gap: 0.5rem; }
+
+  input[type="url"] {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 0.9rem;
+    padding: 0.75rem 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type="url"]:focus { border-color: var(--accent); }
+  input[type="url"]::placeholder { color: var(--muted); }
+
+  .btn {
+    background: var(--accent);
+    color: #0f1117;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 0.75rem 1.25rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn:not(:disabled):hover { opacity: 0.88; }
+
+  /* ── Mode buttons ────────────────────────────── */
+  .mode-group { display: flex; gap: 0.5rem; margin-top: 1.25rem; }
+
+  .mode-btn {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 0.55rem 0.5rem;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    transition: all 0.15s;
+  }
+
+  .mode-btn.active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+  .mode-btn span { font-size: 1.2rem; }
+
+  /* ── Result ──────────────────────────────────── */
+  #result { margin-top: 1.5rem; display: none; }
+
+  .result-info {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .route-name { font-weight: 600; font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--accent); }
+
+  .route-stats { display: flex; gap: 1.5rem; font-size: 0.85rem; color: var(--muted); }
+  .route-stats strong { color: var(--text); }
+
+  .waypoints { margin-top: 0.75rem; font-size: 0.82rem; color: var(--muted); }
+
+  .waypoints span {
+    display: inline-block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.15rem 0.5rem;
+    margin: 0.15rem;
+  }
+
+  .btn-download { width: 100%; justify-content: center; font-size: 0.95rem; padding: 0.85rem; border-radius: 8px; }
+
+  /* ── Error ───────────────────────────────────── */
+  .error-box {
+    background: var(--error-bg);
+    border: 1px solid var(--error);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+    color: var(--error);
+    font-size: 0.88rem;
+    margin-top: 1.5rem;
+    display: none;
+  }
+
+  /* ── Spinner ─────────────────────────────────── */
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid transparent;
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    display: none;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Hints ───────────────────────────────────── */
+  .hints { max-width: 640px; width: 100%; margin-top: 1.5rem; padding: 0 0.25rem; }
+  .hints p { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.4rem; }
+
+  .hints code {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.1rem 0.4rem;
+    font-size: 0.75rem;
+    color: var(--text);
+    word-break: break-all;
+  }
+
+  /* ── Footer ──────────────────────────────────── */
+  footer { margin-top: 3rem; font-size: 0.78rem; color: var(--muted); text-align: center; }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  /* ── Elevation toggle ────────────────────────── */
+  .elevation-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .elevation-toggle input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .elevation-toggle label {
+    font-size: 0.85rem;
+    color: var(--text);
+    margin: 0;
+    text-transform: none;
+    letter-spacing: 0;
+    cursor: pointer;
+  }
+
+  .elevation-toggle .hint {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  /* ── Map ─────────────────────────────────────── */
+  .map-section {
+    margin-top: 1rem;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .map-section-title {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.5rem 0.75rem;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  #route-map {
+    width: 100%;
+    height: 280px;
+    background: var(--surface);
+  }
+
+  /* ── Elevation stats row ─────────────────────── */
+  .elevation-stats {
+    display: none;
+    gap: 1rem;
+    margin-top: 0.6rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.82rem;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+
+  .elevation-stats strong { color: var(--accent); }
+
+  /* ── Download buttons row ────────────────────── */
+  .download-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .btn-download {
+    flex: 1;
+    justify-content: center;
+    font-size: 0.9rem;
+    padding: 0.8rem;
+    border-radius: 8px;
+  }
+
+  .btn-kml {
+    background: #1e3a5f;
+    color: #60a5fa;
+    border: 1px solid #2563eb44;
+  }
+
+  .btn-kml:hover { background: #1e40af44; }
+
+  @media (max-width: 480px) {
+    .stats-bar { gap: 0.5rem; }
+    .stat-card { padding: 0.65rem 0.75rem; }
+    .stat-card .stat-value { font-size: 1.2rem; }
+    .header-top { flex-direction: column; gap: 0.75rem; }
+    .download-row { flex-direction: column; }
+  }
+</style>
+
+<header>
+  <div class="header-top">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+        <circle cx="18" cy="6" r="2" fill="currentColor" stroke="none"/>
+        <circle cx="6" cy="18" r="2" fill="currentColor" stroke="none"/>
+      </svg>
+      maps2gpx
+    </div>
+
+    <nav class="lang-switcher" aria-label={t('lang.switch')}>
+      {Object.entries(languages).map(([l, label]) => (
+        <a
+          href={localePath(l as Lang)}
+          class={`lang-btn${l === lang ? ' active' : ''}`}
+          aria-current={l === lang ? 'page' : undefined}
+          hreflang={l}
+        >
+          {label}
+        </a>
+      ))}
+    </nav>
+  </div>
+  <p>{t('header.tagline')}</p>
+</header>
+
+<!-- Slot topo: aparece logo abaixo do header, antes dos contadores -->
+<AdUnit slot={import.meta.env.PUBLIC_ADSENSE_SLOT_TOP} label="Topo" />
+
+<div class="stats-bar" aria-label="Stats">
+  <div class="stat-card">
+    <span class="stat-icon">👁</span>
+    <span class="stat-value" id="stat-accesses">—</span>
+    <span class="stat-label">{t('stats.accesses')}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-icon">✅</span>
+    <span class="stat-value" id="stat-conversions">—</span>
+    <span class="stat-label">{t('stats.conversions')}</span>
+  </div>
+  <div class="stat-card stat-errors">
+    <span class="stat-icon">⚠️</span>
+    <span class="stat-value" id="stat-errors">—</span>
+    <span class="stat-label">{t('stats.errors')}</span>
+  </div>
+</div>
+
+<div class="card">
+  <label for="url-input">{t('form.label')}</label>
+  <div class="input-row">
+    <input
+      id="url-input"
+      type="url"
+      placeholder={t('form.placeholder')}
+      autocomplete="off"
+      spellcheck="false"
+    />
+    <button class="btn" id="convert-btn">
+      <div class="spinner" id="spinner"></div>
+      <span id="btn-text">{t('form.btn.convert')}</span>
+    </button>
+  </div>
+
+  <div class="mode-group" role="group">
+    <button class="mode-btn active" data-mode="driving">
+      <span>🚗</span> {t('mode.driving')}
+    </button>
+    <button class="mode-btn" data-mode="walking">
+      <span>🚶</span> {t('mode.walking')}
+    </button>
+    <button class="mode-btn" data-mode="cycling">
+      <span>🚴</span> {t('mode.cycling')}
+    </button>
+  </div>
+
+  <div class="elevation-toggle">
+    <input type="checkbox" id="elevation-toggle" checked />
+    <label for="elevation-toggle">{t('form.elevation')}</label>
+    <span class="hint">{t('form.elevation.hint')}</span>
+  </div>
+
+  <div class="error-box" id="error-box"></div>
+
+  <div id="result">
+    <div class="result-info">
+      <div class="route-name" id="route-name"></div>
+      <div class="route-stats">
+        <div>{t('result.distance')}: <strong id="distance"></strong></div>
+        <div>{t('result.duration')}: <strong id="duration"></strong></div>
+      </div>
+      <div class="elevation-stats" id="elevation-stats">
+        <span>⬆ {t('result.elevation.gain')}: <strong id="elev-gain"></strong></span>
+        <span>▲ {t('result.elevation.max')}: <strong id="elev-max"></strong></span>
+        <span>▼ {t('result.elevation.min')}: <strong id="elev-min"></strong></span>
+      </div>
+      <div class="waypoints" id="waypoints-list"></div>
+    </div>
+
+    <div class="map-section" id="map-section">
+      <div class="map-section-title">{t('result.map.title')}</div>
+      <div id="route-map"></div>
+    </div>
+
+    <div class="download-row">
+      <button class="btn btn-download" id="download-gpx-btn">
+        {t('result.download.gpx')}
+      </button>
+      <button class="btn btn-download btn-kml" id="download-kml-btn">
+        {t('result.download.kml')}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Slot meio: aparece após o formulário, visível após conversão bem-sucedida -->
+<AdUnit slot={import.meta.env.PUBLIC_ADSENSE_SLOT_MID} label="Meio" />
+
+<div class="hints">
+  <p>{t('hints.title')}</p>
+  <p><code>https://www.google.com/maps/dir/Cidade+A/Cidade+B</code></p>
+  <p><code>https://www.google.com/maps/dir/?api=1&amp;origin=...&amp;destination=...</code></p>
+  <p><code>https://maps.app.goo.gl/XXXXX</code> {t('hints.short')}</p>
+</div>
+
+<!-- Slot rodapé: antes do footer -->
+<AdUnit slot={import.meta.env.PUBLIC_ADSENSE_SLOT_BOTTOM} label="Rodapé" />
+
+<footer>
+  {t('footer.routing')} <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> ·
+  {t('footer.geocoding')} <a href="https://nominatim.openstreetmap.org" target="_blank" rel="noopener">Nominatim</a> {t('footer.osm')} ·
+  {t('footer.nokey')}
+</footer>
+
+<script define:vars={{ clientT }}>
+  let gpxContent = '';
+  let kmlContent = '';
+  let fileBaseName = 'rota';
+  let selectedMode = 'driving';
+  let leafletMap = null;
+
+  const urlInput = document.getElementById('url-input');
+  const convertBtn = document.getElementById('convert-btn');
+  const btnText = document.getElementById('btn-text');
+  const spinner = document.getElementById('spinner');
+  const errorBox = document.getElementById('error-box');
+  const resultEl = document.getElementById('result');
+  const routeNameEl = document.getElementById('route-name');
+  const distanceEl = document.getElementById('distance');
+  const durationEl = document.getElementById('duration');
+  const waypointsList = document.getElementById('waypoints-list');
+  const elevStatsEl = document.getElementById('elevation-stats');
+  const elevToggle = document.getElementById('elevation-toggle');
+
+  // ── Transport mode ───────────────────────────
+  document.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedMode = btn.dataset.mode;
+    });
+  });
+
+  // ── Stats counters ───────────────────────────
+  function animateValue(el, newVal) {
+    const oldVal = parseInt(el.textContent, 10);
+    el.textContent = newVal.toLocaleString();
+    if (!isNaN(oldVal) && oldVal !== newVal) {
+      el.classList.add('updated');
+      setTimeout(() => el.classList.remove('updated'), 800);
+    }
+  }
+
+  function updateStatsUI(stats) {
+    animateValue(document.getElementById('stat-accesses'), stats.accesses);
+    animateValue(document.getElementById('stat-conversions'), stats.conversions);
+    animateValue(document.getElementById('stat-errors'), stats.errors);
+  }
+
+  async function loadStats() {
+    try {
+      const res = await fetch('/api/stats');
+      if (res.ok) updateStatsUI(await res.json());
+    } catch { /* silencioso */ }
+  }
+
+  async function refreshStats() {
+    try {
+      const res = await fetch('/api/stats', { headers: { 'X-No-Increment': '1' } });
+      if (res.ok) updateStatsUI(await res.json());
+    } catch { /* silencioso */ }
+  }
+
+  loadStats();
+
+  // ── Form helpers ─────────────────────────────
+  function setLoading(loading) {
+    convertBtn.disabled = loading;
+    spinner.style.display = loading ? 'block' : 'none';
+    btnText.textContent = loading ? clientT.converting : clientT.convert;
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = 'block';
+    resultEl.style.display = 'none';
+  }
+
+  function hideError() { errorBox.style.display = 'none'; }
+
+  function formatDuration(min) {
+    if (min < 60) return `${min} min`;
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return m > 0 ? `${h}h ${m}min` : `${h}h`;
+  }
+
+  // ── Leaflet map ──────────────────────────────
+  function loadLeaflet() {
+    return new Promise((resolve, reject) => {
+      if (window.L) { resolve(); return; }
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      s.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV/XN/WLEg=';
+      s.crossOrigin = 'anonymous';
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  async function renderMap(mapPoints, waypointCoords) {
+    try {
+      await loadLeaflet();
+      const L = window.L;
+
+      if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+
+      const map = L.map('route-map');
+      leafletMap = map;
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19,
+      }).addTo(map);
+
+      const latlngs = mapPoints.map((p) => [p.lat, p.lon]);
+      const polyline = L.polyline(latlngs, {
+        color: '#4ade80', weight: 4, opacity: 0.9,
+      }).addTo(map);
+
+      waypointCoords.forEach((w, i) => {
+        const isStart = i === 0;
+        const isEnd = i === waypointCoords.length - 1;
+        const color = isStart ? '#4ade80' : isEnd ? '#f87171' : '#60a5fa';
+        L.circleMarker([w.lat, w.lon], {
+          radius: 7, fillColor: color, color: '#fff',
+          weight: 2, fillOpacity: 1,
+        }).bindPopup(`<strong>${w.name}</strong>`).addTo(map);
+      });
+
+      map.fitBounds(polyline.getBounds(), { padding: [16, 16] });
+    } catch (e) {
+      console.warn('[map] Erro ao renderizar:', e);
+    }
+  }
+
+  // ── Convert ──────────────────────────────────
+  async function convert() {
+    const url = urlInput.value.trim();
+    if (!url) { showError(clientT.errorEmpty); return; }
+
+    hideError();
+    setLoading(true);
+
+    try {
+      const withElevation = elevToggle ? elevToggle.checked : true;
+
+      const res = await fetch('/api/convert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, travelMode: selectedMode, withElevation }),
+      });
+
+      const data = await res.json();
+      if (data.error) { showError(data.error); refreshStats(); return; }
+
+      gpxContent = data.gpx;
+      kmlContent = data.kml;
+      fileBaseName = data.routeName
+        .replace(/[^a-zA-Z0-9À-ÿ\s\-→]/g, '')
+        .trim()
+        .replace(/\s+/g, '_');
+
+      routeNameEl.textContent = data.routeName;
+      distanceEl.textContent = `${data.summary.distanceKm} km`;
+      durationEl.textContent = formatDuration(data.summary.durationMin);
+
+      // Elevation stats
+      const elev = data.summary.elevationStats;
+      if (elev) {
+        document.getElementById('elev-gain').textContent = `${elev.gain}m`;
+        document.getElementById('elev-max').textContent = `${elev.max}m`;
+        document.getElementById('elev-min').textContent = `${elev.min}m`;
+        elevStatsEl.style.display = 'flex';
+      } else {
+        elevStatsEl.style.display = 'none';
+      }
+
+      waypointsList.innerHTML = data.waypointNames
+        .map((n) => `<span>${n}</span>`)
+        .join(' → ');
+
+      resultEl.style.display = 'block';
+
+      // Render map asynchronously — don't block the UI
+      renderMap(data.mapPoints, data.waypointCoords);
+      refreshStats();
+    } catch {
+      showError(clientT.errorNetwork);
+      refreshStats();
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  convertBtn.addEventListener('click', convert);
+  urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') convert(); });
+
+  // ── Downloads ────────────────────────────────
+  function triggerDownload(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  document.getElementById('download-gpx-btn').addEventListener('click', () => {
+    if (gpxContent) triggerDownload(gpxContent, `${fileBaseName}.gpx`, 'application/gpx+xml');
+  });
+
+  document.getElementById('download-kml-btn').addEventListener('click', () => {
+    if (kmlContent) triggerDownload(kmlContent, `${fileBaseName}.kml`, 'application/vnd.google-earth.kml+xml');
+  });
+</script>
